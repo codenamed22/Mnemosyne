@@ -1569,3 +1569,440 @@ a:hover {
         padding-bottom: max(var(--space-md), env(safe-area-inset-bottom));
     }
 }
+
+/* ============================================
+   SWIPE MODE
+   ============================================ */
+
+.swipe-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 3000;
+    background: var(--black);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+/* Progress Bar */
+.swipe-progress {
+    position: absolute;
+    top: var(--space-lg);
+    left: 50%;
+    transform: translateX(-50%);
+    padding: var(--space-sm) var(--space-lg);
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: var(--radius-lg);
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--white);
+    z-index: 10;
+}
+
+/* Exit Button */
+.swipe-exit {
+    position: absolute;
+    top: var(--space-lg);
+    right: var(--space-lg);
+    width: 44px;
+    height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(255, 255, 255, 0.1);
+    border: none;
+    border-radius: 50%;
+    color: var(--white);
+    cursor: pointer;
+    transition: all var(--transition);
+    z-index: 10;
+}
+
+.swipe-exit:hover {
+    background: rgba(255, 255, 255, 0.2);
+    transform: rotate(90deg);
+}
+
+.swipe-exit svg {
+    width: 20px;
+    height: 20px;
+}
+
+/* Card Stack */
+.swipe-cards {
+    position: relative;
+    width: 100%;
+    max-width: 500px;
+    height: 600px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.swipe-card {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    background: var(--bg-secondary);
+    border-radius: var(--radius-2xl);
+    overflow: hidden;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+    cursor: grab;
+    transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275),
+                opacity 0.3s ease;
+    touch-action: none;
+}
+
+.swipe-card.dragging {
+    cursor: grabbing;
+    transition: none;
+}
+
+.swipe-card.swiped-left {
+    animation: swipeOutLeft 0.4s cubic-bezier(0.6, -0.28, 0.735, 0.045) forwards;
+}
+
+.swipe-card.swiped-right {
+    animation: swipeOutRight 0.4s cubic-bezier(0.6, -0.28, 0.735, 0.045) forwards;
+}
+
+.swipe-card.returned {
+    animation: returnCard 0.5s cubic-bezier(0.68, -0.55, 0.265, 1.55) forwards;
+}
+
+@keyframes swipeOutLeft {
+    to {
+        transform: translateX(-150%) rotate(-30deg);
+        opacity: 0;
+    }
+}
+
+@keyframes swipeOutRight {
+    to {
+        transform: translateX(150%) rotate(30deg);
+        opacity: 0;
+    }
+}
+
+@keyframes returnCard {
+    from {
+        transform: scale(0.8);
+        opacity: 0;
+    }
+    to {
+        transform: scale(1);
+        opacity: 1;
+    }
+}
+
+.swipe-card img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    pointer-events: none;
+    background: var(--bg-primary);
+}
+
+/* Swipe Overlays */
+.swipe-overlay-keep,
+.swipe-overlay-archive {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+    pointer-events: none;
+}
+
+.swipe-overlay-keep {
+    background: rgba(5, 163, 87, 0.3);
+}
+
+.swipe-overlay-archive {
+    background: rgba(229, 75, 75, 0.3);
+}
+
+.swipe-overlay-keep span,
+.swipe-overlay-archive span {
+    font-size: 48px;
+    font-weight: 700;
+    padding: var(--space-md) var(--space-2xl);
+    border-radius: var(--radius-lg);
+    letter-spacing: 4px;
+}
+
+.swipe-overlay-keep span {
+    color: var(--success);
+    border: 4px solid var(--success);
+    transform: rotate(-20deg);
+}
+
+.swipe-overlay-archive span {
+    color: var(--danger);
+    border: 4px solid var(--danger);
+    transform: rotate(20deg);
+}
+
+.swipe-card.showing-keep .swipe-overlay-keep {
+    opacity: 1;
+}
+
+.swipe-card.showing-archive .swipe-overlay-archive {
+    opacity: 1;
+}
+
+/* Controls */
+.swipe-controls {
+    position: absolute;
+    bottom: var(--space-2xl);
+    display: flex;
+    gap: var(--space-md);
+    z-index: 10;
+}
+
+.swipe-control-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-xs);
+    width: 70px;
+    height: 70px;
+    border: none;
+    border-radius: 50%;
+    cursor: pointer;
+    transition: all var(--transition);
+    font-size: 12px;
+    font-weight: 500;
+    background: rgba(255, 255, 255, 0.1);
+    color: var(--white);
+    backdrop-filter: blur(10px);
+}
+
+.swipe-control-btn:hover {
+    transform: scale(1.1);
+}
+
+.swipe-control-btn:active {
+    transform: scale(0.95);
+}
+
+.swipe-control-btn svg {
+    width: 24px;
+    height: 24px;
+}
+
+.swipe-control-btn span {
+    display: none;
+}
+
+.swipe-btn-undo {
+    background: rgba(255, 255, 255, 0.15);
+}
+
+.swipe-btn-archive {
+    width: 80px;
+    height: 80px;
+    background: var(--danger);
+}
+
+.swipe-btn-archive:hover {
+    background: var(--danger-hover);
+}
+
+.swipe-btn-skip {
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.swipe-btn-keep {
+    width: 80px;
+    height: 80px;
+    background: var(--success);
+}
+
+.swipe-btn-keep:hover {
+    background: #048a4a;
+}
+
+.swipe-control-btn:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+    pointer-events: none;
+}
+
+/* Summary Modal */
+.swipe-summary-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 4000;
+    background: rgba(0, 0, 0, 0.92);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: var(--space-lg);
+    backdrop-filter: blur(10px);
+}
+
+.swipe-summary-card {
+    max-width: 500px;
+    width: 100%;
+    padding: var(--space-2xl);
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-2xl);
+    text-align: center;
+}
+
+.swipe-summary-card h2 {
+    font-size: 28px;
+    margin-bottom: var(--space-xl);
+}
+
+.swipe-summary-stats {
+    display: flex;
+    justify-content: space-around;
+    gap: var(--space-lg);
+    margin-bottom: var(--space-2xl);
+}
+
+.swipe-stat {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-sm);
+}
+
+.swipe-stat-icon {
+    width: 60px;
+    height: 60px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+}
+
+.swipe-stat-icon.keep {
+    background: rgba(5, 163, 87, 0.2);
+    color: var(--success);
+}
+
+.swipe-stat-icon.archive {
+    background: rgba(229, 75, 75, 0.2);
+    color: var(--danger);
+}
+
+.swipe-stat-icon.skip {
+    background: rgba(255, 255, 255, 0.1);
+    color: var(--text-secondary);
+}
+
+.swipe-stat-icon svg {
+    width: 28px;
+    height: 28px;
+}
+
+.swipe-stat-value {
+    font-size: 32px;
+    font-weight: 700;
+    color: var(--white);
+}
+
+.swipe-stat-label {
+    font-size: 14px;
+    color: var(--text-secondary);
+}
+
+.swipe-summary-actions {
+    display: flex;
+    gap: var(--space-md);
+    justify-content: center;
+}
+
+.swipe-summary-actions .btn {
+    flex: 1;
+    max-width: 200px;
+}
+
+/* Responsive - Mobile */
+@media (max-width: 768px) {
+    .swipe-cards {
+        max-width: 90vw;
+        height: 500px;
+    }
+    
+    .swipe-progress {
+        top: var(--space-md);
+        font-size: 13px;
+        padding: var(--space-xs) var(--space-md);
+    }
+    
+    .swipe-exit {
+        top: var(--space-md);
+        right: var(--space-md);
+        width: 40px;
+        height: 40px;
+    }
+    
+    .swipe-controls {
+        bottom: var(--space-lg);
+        gap: var(--space-sm);
+    }
+    
+    .swipe-control-btn {
+        width: 60px;
+        height: 60px;
+    }
+    
+    .swipe-btn-archive,
+    .swipe-btn-keep {
+        width: 70px;
+        height: 70px;
+    }
+    
+    .swipe-overlay-keep span,
+    .swipe-overlay-archive span {
+        font-size: 36px;
+        padding: var(--space-sm) var(--space-lg);
+    }
+    
+    .swipe-summary-stats {
+        flex-direction: column;
+        gap: var(--space-md);
+    }
+    
+    .swipe-summary-actions {
+        flex-direction: column;
+    }
+    
+    .swipe-summary-actions .btn {
+        max-width: none;
+    }
+}
+
+@media (max-width: 480px) {
+    .swipe-cards {
+        height: 400px;
+    }
+    
+    .swipe-control-btn {
+        width: 50px;
+        height: 50px;
+    }
+    
+    .swipe-control-btn svg {
+        width: 20px;
+        height: 20px;
+    }
+    
+    .swipe-btn-archive,
+    .swipe-btn-keep {
+        width: 60px;
+        height: 60px;
+    }
+}

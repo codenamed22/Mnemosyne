@@ -152,12 +152,18 @@
                             </svg>
                             Generate Embeddings
                         </button>
-                        <button id="findGroupsBtn" class="btn btn-primary">
+                        <button id="findGroupsBtn" class="btn btn-secondary">
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                 <rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/>
                                 <rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>
                             </svg>
                             Find Similar Photos
+                        </button>
+                        <button id="swipeModeBtn" class="btn btn-primary">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
+                            </svg>
+                            Swipe Mode
                         </button>
                     </div>
                 </div>
@@ -282,6 +288,109 @@
                         <polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
                     </svg>
                     <span>Delete</span>
+                </button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Swipe Mode Overlay -->
+    <div id="swipeMode" class="swipe-overlay" style="display: none;">
+        <!-- Progress Bar -->
+        <div class="swipe-progress">
+            <span id="swipeProgress">0 / 0</span>
+        </div>
+        
+        <!-- Exit Button -->
+        <button id="swipeExit" class="swipe-exit" title="Exit (Esc)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+            </svg>
+        </button>
+        
+        <!-- Card Stack -->
+        <div class="swipe-cards">
+            <div id="swipeCard" class="swipe-card">
+                <img id="swipeImage" src="" alt="">
+                <div class="swipe-overlay-keep">
+                    <span>KEEP</span>
+                </div>
+                <div class="swipe-overlay-archive">
+                    <span>ARCHIVE</span>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Controls -->
+        <div class="swipe-controls">
+            <button id="swipeUndo" class="swipe-control-btn swipe-btn-undo" title="Undo (Z)">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 7v6h6"/><path d="M21 17a9 9 0 00-9-9 9 9 0 00-6 2.3L3 13"/>
+                </svg>
+                <span>Undo</span>
+            </button>
+            
+            <button id="swipeArchive" class="swipe-control-btn swipe-btn-archive" title="Archive (Left Arrow or A)">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+                </svg>
+                <span>Archive</span>
+            </button>
+            
+            <button id="swipeSkip" class="swipe-control-btn swipe-btn-skip" title="Skip (Space)">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="13 17 18 12 13 7"/><polyline points="6 17 11 12 6 7"/>
+                </svg>
+                <span>Skip</span>
+            </button>
+            
+            <button id="swipeKeep" class="swipe-control-btn swipe-btn-keep" title="Keep (Right Arrow or D)">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
+                </svg>
+                <span>Keep</span>
+            </button>
+        </div>
+    </div>
+    
+    <!-- Swipe Summary Modal -->
+    <div id="swipeSummary" class="swipe-summary-modal" style="display: none;">
+        <div class="swipe-summary-card">
+            <h2>Review Complete!</h2>
+            <div class="swipe-summary-stats">
+                <div class="swipe-stat">
+                    <div class="swipe-stat-icon keep">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
+                        </svg>
+                    </div>
+                    <div class="swipe-stat-value" id="summaryKeptCount">0</div>
+                    <div class="swipe-stat-label">Kept</div>
+                </div>
+                <div class="swipe-stat">
+                    <div class="swipe-stat-icon archive">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+                        </svg>
+                    </div>
+                    <div class="swipe-stat-value" id="summaryArchivedCount">0</div>
+                    <div class="swipe-stat-label">To Archive</div>
+                </div>
+                <div class="swipe-stat">
+                    <div class="swipe-stat-icon skip">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <polyline points="13 17 18 12 13 7"/><polyline points="6 17 11 12 6 7"/>
+                        </svg>
+                    </div>
+                    <div class="swipe-stat-value" id="summarySkippedCount">0</div>
+                    <div class="swipe-stat-label">Skipped</div>
+                </div>
+            </div>
+            <div class="swipe-summary-actions">
+                <button id="confirmArchive" class="btn btn-danger">
+                    Confirm & Archive
+                </button>
+                <button id="cancelArchive" class="btn btn-secondary">
+                    Cancel
                 </button>
             </div>
         </div>

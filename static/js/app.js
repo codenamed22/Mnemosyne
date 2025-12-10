@@ -28,6 +28,7 @@ document.addEventListener('DOMContentLoaded', () => {
     setupViewer();
     setupSelection();
     setupOrganize();
+    setupSwipeMode();
     loadPhotos();
 });
 
@@ -1344,4 +1345,379 @@ async function archivePhoto(photoId) {
         console.error('Error archiving photo:', error);
         alert('Failed to archive photo');
     }
+}
+
+// ==================== SWIPE MODE ====================
+
+let swipeState = {
+    photos: [],           // Photos to review
+    currentIndex: 0,      // Current card index
+    kept: [],             // IDs of kept photos
+    archived: [],         // IDs to archive
+    skipped: [],          // IDs of skipped photos
+    lastAction: null      // For undo: {type: 'keep'|'archive'|'skip', photoId, index}
+};
+
+let swipeDragState = {
+    isDragging: false,
+    startX: 0,
+    startY: 0,
+    currentX: 0,
+    currentY: 0
+};
+
+function setupSwipeMode() {
+    document.getElementById('swipeModeBtn')?.addEventListener('click', startSwipeMode);
+    document.getElementById('swipeExit')?.addEventListener('click', exitSwipeMode);
+    
+    // Control buttons
+    document.getElementById('swipeKeep')?.addEventListener('click', () => swipeDecision('keep'));
+    document.getElementById('swipeArchive')?.addEventListener('click', () => swipeDecision('archive'));
+    document.getElementById('swipeSkip')?.addEventListener('click', () => swipeDecision('skip'));
+    document.getElementById('swipeUndo')?.addEventListener('click', undoSwipe);
+    
+    // Summary modal
+    document.getElementById('confirmArchive')?.addEventListener('click', confirmSwipeArchive);
+    document.getElementById('cancelArchive')?.addEventListener('click', cancelSwipeArchive);
+    
+    // Keyboard shortcuts
+    document.addEventListener('keydown', handleSwipeKeyboard);
+    
+    // Touch/Mouse gestures on card
+    const card = document.getElementById('swipeCard');
+    if (card) {
+        // Mouse events
+        card.addEventListener('mousedown', handleDragStart);
+        document.addEventListener('mousemove', handleDragMove);
+        document.addEventListener('mouseup', handleDragEnd);
+        
+        // Touch events
+        card.addEventListener('touchstart', handleDragStart, { passive: false });
+        document.addEventListener('touchmove', handleDragMove, { passive: false });
+        document.addEventListener('touchend', handleDragEnd);
+    }
+}
+
+async function startSwipeMode() {
+    // Load all non-archived photos for the current user
+    try {
+        const response = await fetch('/api/photos/my');
+        if (!response.ok) throw new Error('Failed to load photos');
+        
+        const photos = await response.json() || [];
+        
+        if (photos.length === 0) {
+            alert('No photos to review!');
+            return;
+        }
+        
+        // Initialize swipe state
+        swipeState = {
+            photos: photos,
+            currentIndex: 0,
+            kept: [],
+            archived: [],
+            skipped: [],
+            lastAction: null
+        };
+        
+        // Show swipe overlay
+        document.getElementById('swipeMode').style.display = 'flex';
+        document.body.style.overflow = 'hidden';
+        
+        // Load first photo
+        loadSwipeCard();
+        updateSwipeProgress();
+        updateUndoButton();
+        
+    } catch (error) {
+        console.error('Error starting swipe mode:', error);
+        alert('Failed to load photos for swipe mode');
+    }
+}
+
+function exitSwipeMode(skipConfirm = false) {
+    const hasDecisions = swipeState.archived.length > 0 || swipeState.kept.length > 0;
+    
+    if (!skipConfirm && hasDecisions) {
+        if (!confirm('Exit swipe mode? Your decisions will be lost.')) {
+            return;
+        }
+    }
+    
+    document.getElementById('swipeMode').style.display = 'none';
+    document.body.style.overflow = '';
+    
+    // Reset state
+    swipeState = {
+        photos: [],
+        currentIndex: 0,
+        kept: [],
+        archived: [],
+        skipped: [],
+        lastAction: null
+    };
+}
+
+function loadSwipeCard() {
+    if (swipeState.currentIndex >= swipeState.photos.length) {
+        // All photos reviewed - show summary
+        showSwipeSummary();
+        return;
+    }
+    
+    const photo = swipeState.photos[swipeState.currentIndex];
+    const card = document.getElementById('swipeCard');
+    const img = document.getElementById('swipeImage');
+    
+    // Reset card state
+    card.className = 'swipe-card';
+    card.style.transform = '';
+    
+    // Load image
+    img.src = photo.original_url;
+    img.alt = photo.filename;
+    
+    updateSwipeProgress();
+}
+
+function updateSwipeProgress() {
+    const current = swipeState.currentIndex + 1;
+    const total = swipeState.photos.length;
+    document.getElementById('swipeProgress').textContent = `${current} / ${total}`;
+}
+
+function updateUndoButton() {
+    const undoBtn = document.getElementById('swipeUndo');
+    if (undoBtn) {
+        undoBtn.disabled = !swipeState.lastAction;
+    }
+}
+
+function swipeDecision(decision) {
+    if (swipeState.currentIndex >= swipeState.photos.length) return;
+    
+    const photo = swipeState.photos[swipeState.currentIndex];
+    const card = document.getElementById('swipeCard');
+    
+    // Store action for undo
+    swipeState.lastAction = {
+        type: decision,
+        photoId: photo.id,
+        index: swipeState.currentIndex
+    };
+    
+    // Update arrays
+    if (decision === 'keep') {
+        swipeState.kept.push(photo.id);
+        card.classList.add('swiped-right');
+    } else if (decision === 'archive') {
+        swipeState.archived.push(photo.id);
+        card.classList.add('swiped-left');
+    } else if (decision === 'skip') {
+        swipeState.skipped.push(photo.id);
+        // No animation for skip, just move to next
+    }
+    
+    // Move to next photo after animation
+    setTimeout(() => {
+        swipeState.currentIndex++;
+        loadSwipeCard();
+        updateUndoButton();
+    }, decision === 'skip' ? 0 : 400);
+}
+
+function undoSwipe() {
+    if (!swipeState.lastAction) return;
+    
+    const { type, photoId, index } = swipeState.lastAction;
+    
+    // Remove from respective arrays
+    if (type === 'keep') {
+        const idx = swipeState.kept.indexOf(photoId);
+        if (idx > -1) swipeState.kept.splice(idx, 1);
+    } else if (type === 'archive') {
+        const idx = swipeState.archived.indexOf(photoId);
+        if (idx > -1) swipeState.archived.splice(idx, 1);
+    } else if (type === 'skip') {
+        const idx = swipeState.skipped.indexOf(photoId);
+        if (idx > -1) swipeState.skipped.splice(idx, 1);
+    }
+    
+    // Go back to that photo
+    swipeState.currentIndex = index;
+    swipeState.lastAction = null;
+    
+    const card = document.getElementById('swipeCard');
+    card.classList.add('returned');
+    
+    setTimeout(() => {
+        card.classList.remove('returned');
+        loadSwipeCard();
+        updateUndoButton();
+    }, 100);
+}
+
+function handleSwipeKeyboard(e) {
+    const swipeMode = document.getElementById('swipeMode');
+    if (swipeMode.style.display === 'none') return;
+    
+    // Don't handle if summary is showing
+    const summary = document.getElementById('swipeSummary');
+    if (summary.style.display !== 'none') return;
+    
+    switch (e.key) {
+        case 'Escape':
+            exitSwipeMode();
+            break;
+        case 'ArrowRight':
+        case 'd':
+        case 'D':
+            e.preventDefault();
+            swipeDecision('keep');
+            break;
+        case 'ArrowLeft':
+        case 'a':
+        case 'A':
+            e.preventDefault();
+            swipeDecision('archive');
+            break;
+        case ' ':
+            e.preventDefault();
+            swipeDecision('skip');
+            break;
+        case 'z':
+        case 'Z':
+        case 'Backspace':
+            e.preventDefault();
+            undoSwipe();
+            break;
+    }
+}
+
+// Drag handling
+function handleDragStart(e) {
+    const swipeMode = document.getElementById('swipeMode');
+    if (swipeMode.style.display === 'none') return;
+    
+    swipeDragState.isDragging = true;
+    
+    const clientX = e.type === 'touchstart' ? e.touches[0].clientX : e.clientX;
+    const clientY = e.type === 'touchstart' ? e.touches[0].clientY : e.clientY;
+    
+    swipeDragState.startX = clientX;
+    swipeDragState.startY = clientY;
+    swipeDragState.currentX = 0;
+    swipeDragState.currentY = 0;
+    
+    const card = document.getElementById('swipeCard');
+    card.classList.add('dragging');
+    
+    if (e.type === 'touchstart') {
+        e.preventDefault();
+    }
+}
+
+function handleDragMove(e) {
+    if (!swipeDragState.isDragging) return;
+    
+    const clientX = e.type === 'touchmove' ? e.touches[0].clientX : e.clientX;
+    const clientY = e.type === 'touchmove' ? e.touches[0].clientY : e.clientY;
+    
+    swipeDragState.currentX = clientX - swipeDragState.startX;
+    swipeDragState.currentY = clientY - swipeDragState.startY;
+    
+    const card = document.getElementById('swipeCard');
+    const rotation = swipeDragState.currentX * 0.1;
+    const clampedRotation = Math.max(-15, Math.min(15, rotation));
+    
+    card.style.transform = `translate(${swipeDragState.currentX}px, ${swipeDragState.currentY}px) rotate(${clampedRotation}deg)`;
+    
+    // Show overlays based on drag direction
+    const threshold = 50;
+    if (swipeDragState.currentX > threshold) {
+        card.classList.add('showing-keep');
+        card.classList.remove('showing-archive');
+    } else if (swipeDragState.currentX < -threshold) {
+        card.classList.add('showing-archive');
+        card.classList.remove('showing-keep');
+    } else {
+        card.classList.remove('showing-keep', 'showing-archive');
+    }
+    
+    if (e.type === 'touchmove') {
+        e.preventDefault();
+    }
+}
+
+function handleDragEnd(e) {
+    if (!swipeDragState.isDragging) return;
+    
+    swipeDragState.isDragging = false;
+    
+    const card = document.getElementById('swipeCard');
+    card.classList.remove('dragging', 'showing-keep', 'showing-archive');
+    
+    const threshold = 100;
+    const dragDistance = swipeDragState.currentX;
+    
+    if (Math.abs(dragDistance) > threshold) {
+        // Swipe detected
+        if (dragDistance > 0) {
+            swipeDecision('keep');
+        } else {
+            swipeDecision('archive');
+        }
+    } else {
+        // Return to center
+        card.style.transform = '';
+    }
+}
+
+function showSwipeSummary() {
+    document.getElementById('summaryKeptCount').textContent = swipeState.kept.length;
+    document.getElementById('summaryArchivedCount').textContent = swipeState.archived.length;
+    document.getElementById('summarySkippedCount').textContent = swipeState.skipped.length;
+    
+    document.getElementById('swipeSummary').style.display = 'flex';
+}
+
+async function confirmSwipeArchive() {
+    if (swipeState.archived.length === 0) {
+        alert('No photos to archive');
+        exitSwipeMode(true);
+        return;
+    }
+    
+    try {
+        const response = await fetch('/api/photos/bulk/archive', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-Token': csrfToken
+            },
+            body: JSON.stringify({ photo_ids: swipeState.archived })
+        });
+        
+        if (!response.ok) throw new Error('Archive failed');
+        
+        const result = await response.json();
+        alert(`Successfully archived ${result.archived} photo${result.archived > 1 ? 's' : ''}!`);
+        
+        // Close swipe mode and refresh gallery
+        document.getElementById('swipeSummary').style.display = 'none';
+        exitSwipeMode(true);
+        
+        // Switch to my photos tab and reload
+        document.querySelector('[data-tab="my-photos"]')?.click();
+        
+    } catch (error) {
+        console.error('Error archiving photos:', error);
+        alert('Failed to archive photos');
+    }
+}
+
+function cancelSwipeArchive() {
+    document.getElementById('swipeSummary').style.display = 'none';
+    exitSwipeMode(true);
 }
